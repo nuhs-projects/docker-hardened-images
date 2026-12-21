@@ -77,6 +77,8 @@ in CI. If DHI's terms or availability change, this policy is revisited.
 | `yongchenglow88/python:3.14-debian13-dev`          | Build stage: install dependencies                   |
 | `yongchenglow88/eclipse-temurin:21-alpine3.23`     | Java 21 JRE runtime: what your application ships on |
 | `yongchenglow88/eclipse-temurin:21-alpine3.23-dev` | Java 21 JDK build stage: compile and package        |
+| `yongchenglow88/eclipse-temurin:25-alpine3.23`     | Java 25 JRE runtime: what your application ships on |
+| `yongchenglow88/eclipse-temurin:25-alpine3.23-dev` | Java 25 JDK build stage: compile and package        |
 | `yongchenglow88/maven:3-jdk21-alpine3.23-dev`      | Maven 3 and Java 21 JDK build stage: `mvn package`  |
 
 Image names and tags follow the DHI image each is built on
@@ -93,7 +95,7 @@ publishes three tags per image:
 `python:3.14.11-debian13-20261221-dev`. DHI often rebuilds an image for OS
 patches without changing its version (an OpenSSL fix, say): the dated tag is
 then the only one that tells the new build from the old. Eclipse Temurin's
-full version is the JDK's: see [Java 21](#java-21-eclipse-temurin-alpine-323).
+full version is the JDK's: see [Java](#java-21-and-25-eclipse-temurin-alpine-323).
 
 Published images support `linux/amd64` and `linux/arm64`, with an SBOM,
 provenance and a cosign signature. Signatures are OCI referrers, not
@@ -161,16 +163,19 @@ so rebuilding cannot remove it:
 Scout lists them with the repository variable `SCOUT_ONLY_FIXED` set to
 `false`.
 
-### Java 21 (Eclipse Temurin, Alpine 3.23)
+### Java 21 and 25 (Eclipse Temurin, Alpine 3.23)
 
-|                                  | dev                                                  | runtime                                      |
-| -------------------------------- | ---------------------------------------------------- | -------------------------------------------- |
-| Upstream                         | `dhi.io/eclipse-temurin:21-jdk-alpine3.23-dev` (JDK) | `dhi.io/eclipse-temurin:21-alpine3.23` (JRE) |
-| Changes                          | none needed                                          | none needed                                  |
-| Shell, package manager, compiler | kept                                                 | none (as in DHI)                             |
-| User                             | root                                                 | 65532                                        |
+Each Java version is its own folder and image, built and tested the same way.
+Java 25 is the current long-term support release.
 
-The images are published under the runtime's tag, `21-alpine3.23` and
+|                                  | dev                                                   | runtime                                       |
+| -------------------------------- | ----------------------------------------------------- | --------------------------------------------- |
+| Upstream                         | `dhi.io/eclipse-temurin:<N>-jdk-alpine3.23-dev` (JDK) | `dhi.io/eclipse-temurin:<N>-alpine3.23` (JRE) |
+| Changes                          | none needed                                           | none needed                                   |
+| Shell, package manager, compiler | kept                                                  | none (as in DHI)                              |
+| User                             | root                                                  | 65532                                         |
+
+The images are published under the runtime's tag, such as `21-alpine3.23` and
 `21-alpine3.23-dev`, although DHI's dev image is tagged
 `21-jdk-alpine3.23-dev`.
 
