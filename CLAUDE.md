@@ -17,3 +17,7 @@ Before pushing, scan the new commits the same way PR CI does:
 ```sh
 gitleaks git --log-opts="origin/main..HEAD" --redact .
 ```
+
+## Image tags
+
+Every release pushes each image as `<tag>`, `<version>` and `<version>-<date>`, with `-dev` appended for the dev target (`python:3.14.11-debian13-20261221-dev`). `<date>` is the build's UTC date, `YYYYMMDD`. Keep all three: `<version>` stays the same when DHI rebuilds an image for OS patches, so the dated tag is what shows a new build. Tags are set in `.github/workflows/build.yml` (the "Read version" and "Push" steps); when you change them, update the README's tag table and the header comment of `build.yml` in the same change.
