@@ -82,7 +82,7 @@ in CI. If DHI's terms or availability change, this policy is revisited.
 Image names and tags follow the DHI image each is built on
 (`dhi.io/python:3.14-debian13` becomes `python:3.14-debian13`). Each image is
 also tagged with the full version of that DHI image, such as
-`python:3.14.10-debian13` and `python:3.14.10-debian13-dev`: the short tag
+`python:3.14.11-debian13` and `python:3.14.11-debian13-dev`: the short tag
 moves to each new version, the full-version tag stays on one version (it
 still moves when DHI rebuilds that version with OS patches). Eclipse Temurin
 is the exception: see [Java 21](#java-21-eclipse-temurin-alpine-323).
@@ -139,13 +139,19 @@ have no shell.
 | setuid / setgid bits   | cleared                                                                                                       | cleared                                                                             |
 | User                   | root                                                                                                          | 65532                                                                               |
 
-Scanned with DHI's VEX statements on 2026-11-17, what remains has no fixed
-version in any Debian release yet:
+Scanned with DHI's VEX statements on 2026-12-21, no vulnerability with a
+fixed version remains. What does remain has no fix in any Debian release yet,
+so rebuilding cannot remove it:
 
-- both targets: CVE-2026-125709 (medium), libstdc++ from Debian 13's gcc-14;
-  numpy, scipy, scikit-learn and pandas need the library
-- `-dev` only: CVE-2026-128241 (medium, expat's `xmlwf` tool, which is not
-  installed) and CVE-2024-2236 (low, libgcrypt, needed by apt)
+- both targets: sqlite3, util-linux, glibc, gcc-14 (libstdc++), openssl,
+  libzstd and bzip2; Python's standard library links most of them, and
+  numpy, scipy, scikit-learn and pandas need libstdc++
+- `-dev` only, in addition: the tools the build stage keeps (apt, dpkg, tar,
+  perl, gnupg2, libgcrypt, pam, systemd's libraries, acl, expat), and
+  setuptools, wheel and pip
+
+Scout lists them with the repository variable `SCOUT_ONLY_FIXED` set to
+`false`.
 
 ### Java 21 (Eclipse Temurin, Alpine 3.23)
 

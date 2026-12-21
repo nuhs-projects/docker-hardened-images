@@ -14,14 +14,14 @@
 # publishes a new one. Pulling from dhi.io needs `docker login dhi.io` with a
 # Docker Hub account (free).
 
-FROM dhi.io/python:3.14-debian13-dev@sha256:60dbebd00c5332a2d5984a96f33b76d6e42167095a9db8c49cd0038ac388de77 AS dev
+FROM dhi.io/python:3.14-debian13-dev@sha256:09f6e5caa33cbe3f56085362fe1bc3dd4ecef63c1919d5603a23074d05f9cb70 AS dev
 RUN --mount=type=bind,source=hardening,target=/hardening \
     python3 /hardening/harden.py --strip-setuid \
     # pip's SBOM lists the setuptools pip was built with (70.3.0), which is not
     # installed; Docker Scout reads it and reports that setuptools' CVEs
     && rm /usr/lib/python3/dist-packages/pip/_vendor/bom.cdx.json
 
-FROM dhi.io/python:3.14-debian13@sha256:d20d953b545c83acd9e1b6b6b6d27cf14de38e6a39689334f71454c33cf41893 AS runtime
+FROM dhi.io/python:3.14-debian13@sha256:ae5650b3446e4af6b9e812cf3dd87d057c3c9a58b496a789a6faf452d60ba5a9 AS runtime
 # No shell in this image: the hardening runs with its own Python, as root,
 # then the image drops back to DHI's nonroot user
 USER 0
