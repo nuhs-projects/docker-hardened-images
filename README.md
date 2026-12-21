@@ -80,12 +80,20 @@ in CI. If DHI's terms or availability change, this policy is revisited.
 | `yongchenglow88/maven:3-jdk21-alpine3.23-dev`      | Maven 3 and Java 21 JDK build stage: `mvn package`  |
 
 Image names and tags follow the DHI image each is built on
-(`dhi.io/python:3.14-debian13` becomes `python:3.14-debian13`). Each image is
-also tagged with the full version of that DHI image, such as
-`python:3.14.10-debian13` and `python:3.14.10-debian13-dev`: the short tag
-moves to each new version, the full-version tag stays on one version (it
-still moves when DHI rebuilds that version with OS patches). Eclipse Temurin
-is the exception: see [Java 21](#java-21-eclipse-temurin-alpine-323).
+(`dhi.io/python:3.14-debian13` becomes `python:3.14-debian13`). Each release
+publishes three tags per image:
+
+| Tag                                                 | Example                            | Moves                                           |
+| --------------------------------------------------- | ---------------------------------- | ----------------------------------------------- |
+| Short                                               | `python:3.14-debian13`             | to every release                                |
+| Full version                                        | `python:3.14.11-debian13`          | to every rebuild of that version (OS patches)   |
+| Full version and build date (UTC, `YYYYMMDD`)       | `python:3.14.11-debian13-20261221` | only if a second release runs on the same day   |
+
+`-dev` images carry the same tags with `-dev` at the end, such as
+`python:3.14.11-debian13-20261221-dev`. DHI often rebuilds an image for OS
+patches without changing its version (an OpenSSL fix, say): the dated tag is
+then the only one that tells the new build from the old. Eclipse Temurin's
+full version is the JDK's: see [Java 21](#java-21-eclipse-temurin-alpine-323).
 
 Published images support `linux/amd64` and `linux/arm64`, with an SBOM,
 provenance and a cosign signature. Signatures are OCI referrers, not
@@ -261,7 +269,8 @@ the lint job has no secrets.
    publishes as `<namespace>/<repo>:<tag>` and `:<tag>-dev`, plus the full
    version from the DHI runtime image's `com.docker.dhi.version` label (the
    dev image's, without `-dev`, when there is no runtime; Eclipse Temurin
-   uses the JDK's `JAVA_VERSION` instead). Name
+   uses the JDK's `JAVA_VERSION` instead), and the full version with the
+   build date. Name
    the folders after the DHI image: `<repo>` as DHI's repository, `<tag>` as
    its runtime tag.
 

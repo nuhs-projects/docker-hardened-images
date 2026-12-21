@@ -2,8 +2,11 @@
 # Called by pr.yml (no push) and release.yml (push).
 #
 # Each image folder builds two targets from one Dockerfile:
-#   runtime -> <namespace>/<repo>:<tag>      and :<version>
-#   dev     -> <namespace>/<repo>:<tag>-dev  and :<version>-dev
+#   runtime -> <namespace>/<repo>:<tag>,     :<version>     and :<version>-<date>
+#   dev     -> <namespace>/<repo>:<tag>-dev, :<version>-dev and :<version>-<date>-dev
+# <date> is the build's UTC date (YYYYMMDD). It gives each release a tag of
+# its own when DHI rebuilds the same version with OS patches, which keeps
+# <version>.
 # An image with no runtime stage (Maven) builds only dev; list-images.sh sets
 # each image's targets.
 #
@@ -140,9 +143,11 @@ jobs:
             echo "::error::Version '$version' does not fit tag '$TAG'"
             exit 1
           fi
+          dated="$version-$(date -u +%Y%m%d)"
           echo "VERSION=$version" >> "$GITHUB_ENV"
-          tags="\`$version-dev\`"
-          if [[ $target == runtime ]]; then tags="\`$version\`, $tags"; fi
+          echo "DATED=$dated" >> "$GITHUB_ENV"
+          tags="\`$version-dev\`, \`$dated-dev\`"
+          if [[ $target == runtime ]]; then tags="\`$version\`, \`$dated\`, $tags"; fi
           echo "Version tags: $tags" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Java smoke test (linux/arm64)
@@ -212,7 +217,7 @@ jobs:
               --label org.opencontainers.image.licenses=Apache-2.0 \
               --label org.opencontainers.image.revision="$GITHUB_SHA" \
               --label org.opencontainers.image.version="$VERSION$suffix" \
-              -t "$NAME:$TAG$suffix" -t "$NAME:$VERSION$suffix" \
+              -t "$NAME:$TAG$suffix" -t "$NAME:$VERSION$suffix" -t "$NAME:$DATED$suffix" \
               --metadata-file "/tmp/$target.json" --push -f "$DOCKERFILE" .
             digest=$(jq -r '."containerimage.digest"' "/tmp/$target.json")
             echo "$NAME:$TAG$suffix@$digest" >> /tmp/pushed
