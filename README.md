@@ -82,7 +82,7 @@ in CI. If DHI's terms or availability change, this policy is revisited.
 Image names and tags follow the DHI image each is built on
 (`dhi.io/python:3.14-debian13` becomes `python:3.14-debian13`). Each image is
 also tagged with the full version of that DHI image, such as
-`python:3.14.11-debian13` and `python:3.14.11-debian13-dev`: the short tag
+`python:3.14.10-debian13` and `python:3.14.10-debian13-dev`: the short tag
 moves to each new version, the full-version tag stays on one version (it
 still moves when DHI rebuilds that version with OS patches). Eclipse Temurin
 is the exception: see [Java 21](#java-21-eclipse-temurin-alpine-323).
