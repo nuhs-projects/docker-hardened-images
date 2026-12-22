@@ -39,6 +39,9 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      # Run few scans at once: many parallel Scout calls get "Unexpected HTTP
+      # response: 403" from Docker Hub, which passes on a re-run.
+      max-parallel: 2
       matrix:
         image: ${{ fromJSON(needs.list.outputs.images) }}
         platform: [linux/amd64, linux/arm64]
