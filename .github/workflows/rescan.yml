@@ -15,7 +15,37 @@ on:
 permissions:
   contents: read
 
+# Keep the release and digest in sync with the pinned Scout action below.
+env:
+  SCOUT_VERSION: v1.30.0
+  SCOUT_BINARY: docker-scout-action_linux_amd64
+  SCOUT_SHA256: 70f409d601182a2b6062b12bfaef6cc654bea8df1bf153fe1428586e178c4092
+
 jobs:
+  setup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and verify Scout once for all scans
+        run: |
+          url="https://github.com/docker/scout-action/releases/download/$SCOUT_VERSION/$SCOUT_BINARY"
+          for attempt in 1 2 3; do
+            if curl -fsSL --max-time 180 -o "$SCOUT_BINARY" "$url"; then
+              echo "$SCOUT_SHA256  $SCOUT_BINARY" | sha256sum -c -
+              exit 0
+            fi
+            if [[ "$attempt" == 3 ]]; then
+              exit 1
+            fi
+            sleep "$((attempt * 10))"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scout
+          path: ${{ env.SCOUT_BINARY }}
+          compression-level: 0
+          overwrite: true
+          if-no-files-found: error
+
   list:
     runs-on: ubuntu-latest
     outputs:
@@ -33,14 +63,12 @@ jobs:
           echo "images=$images" >> "$GITHUB_OUTPUT"
 
   scan:
-    needs: list
+    needs: [list, setup]
     # The report job parses this name: "scan <repo>:<tag> <target> <platform>"
     name: scan ${{ matrix.image.repo }}:${{ matrix.image.tag }} ${{ matrix.image.variant || 'runtime' }} ${{ matrix.platform }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      # Run few scans at once: many parallel Scout calls get "Unexpected HTTP
-      # response: 403" from Docker Hub, which passes on a re-run.
       max-parallel: 2
       matrix:
         image: ${{ fromJSON(needs.list.outputs.images) }}
@@ -48,6 +76,18 @@ jobs:
     env:
       REF: ${{ vars.DOCKERHUB_NAMESPACE }}/${{ matrix.image.repo }}:${{ matrix.image.tag }}${{ matrix.image.variant }}
     steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: scout
+      - name: Install the verified Scout binary
+        run: |
+          echo "$SCOUT_SHA256  $SCOUT_BINARY" | sha256sum -c -
+          # Scout checks its own dist directory before fetching a release.
+          mkdir -p "$SCOUT_ACTION_PATH/dist"
+          install -m 755 "$SCOUT_BINARY" "$SCOUT_ACTION_PATH/dist/$SCOUT_BINARY"
+        env:
+          SCOUT_ACTION_PATH: ${{ runner.temp }}/../_actions/docker/scout-action/b265cd48f8a1451d2680815b3e8dc4ed65ee16e7
+
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -67,8 +107,8 @@ jobs:
   # One job opens, updates and closes the issues, after every scan, so parallel
   # scans of the same image cannot each open their own.
   report:
-    needs: [list, scan]
-    if: always() && needs.list.result == 'success'
+    needs: [list, setup, scan]
+    if: always() && needs.list.result == 'success' && needs.setup.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       actions: read   # to read the scan jobs' results
@@ -84,8 +124,8 @@ jobs:
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 
           # One line per scan job: "<repo>:<tag> <target> <platform> <Scout step result>".
-          # A job that failed before Scout ran (a login error, say) reports
-          # "missing" and neither opens nor closes an issue.
+          # A job that failed before Scout ran reports "skipped" or "missing"
+          # and neither opens nor closes an issue.
           gh api --paginate "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
             --jq '.jobs[] | select(.name | startswith("scan "))
                   | "\(.name | ltrimstr("scan ")) \((.steps[] | select(.name == "Docker Scout") | .conclusion) // "missing")"' \
