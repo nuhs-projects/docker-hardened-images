@@ -73,6 +73,8 @@ in CI. If DHI's terms or availability change, this policy is revisited.
 
 | Image                                              | Use                                                 |
 | -------------------------------------------------- | --------------------------------------------------- |
+| `yongchenglow88/postgres:18-alpine3.23`            | PostgreSQL 18 server                                |
+| `yongchenglow88/postgres:18-alpine3.23-dev`        | PostgreSQL 18 server as root, with apk              |
 | `yongchenglow88/python:3.14-debian13`              | Runtime: what your application ships on             |
 | `yongchenglow88/python:3.14-debian13-dev`          | Build stage: install dependencies                   |
 | `yongchenglow88/eclipse-temurin:21-alpine3.23`     | Java 21 JRE runtime: what your application ships on |
@@ -115,7 +117,7 @@ WORKDIR /app
 CMD ["/opt/venv/bin/python", "-m", "service"]
 ```
 
-The runtime images have no shell and no package manager, and run as user 65532. Build everything in the `-dev` stage and copy the result across.
+The Python and Java runtime images have no shell and no package manager, and run as user 65532. Build everything in the `-dev` stage and copy the result across. Server images, such as databases, keep the shell their entrypoint needs: see each image's section.
 
 Maven has only a `-dev` image, as DHI publishes it only as one. Build with it
 and run on the Java runtime:
@@ -136,6 +138,24 @@ Every image has a `dev` and a `runtime` target, built from one Dockerfile on
 DHI images pinned by digest. [`hardening/harden.py`](hardening/harden.py)
 does the work; it needs only Python, so it also runs in runtime images that
 have no shell.
+
+### PostgreSQL 18 (Alpine 3.23)
+
+|                 | dev                                                | runtime                       |
+| --------------- | -------------------------------------------------- | ----------------------------- |
+| Upstream        | `dhi.io/postgres:18-alpine3.23-dev`                | `dhi.io/postgres:18-alpine3.23` |
+| setgid bit      | cleared on `unix_chkpwd`, the only file that has it | same                          |
+| Shell           | kept                                               | kept: the entrypoint is a shell script |
+| Package manager | kept                                               | none (as in DHI)              |
+| User            | root                                               | 70 (`postgres`)               |
+
+It takes the same `POSTGRES_*` variables as the Docker Official Image. Data is
+in `/var/lib/postgresql/18/data`: mount the volume at `/var/lib/postgresql`,
+writable by user 70.
+
+Scanned on 2026-12-29, neither target has a reported vulnerability. The smoke
+test starts both on a read-only root and checks password authentication, a
+write and an extension.
 
 ### Python 3.14 (Debian 13)
 
