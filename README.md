@@ -80,6 +80,8 @@ in CI. If DHI's terms or availability change, this policy is revisited.
 | `yongchenglow88/eclipse-temurin:25-alpine3.23`     | Java 25 JRE runtime: what your application ships on |
 | `yongchenglow88/eclipse-temurin:25-alpine3.23-dev` | Java 25 JDK build stage: compile and package        |
 | `yongchenglow88/maven:3-jdk21-alpine3.23-dev`      | Maven 3 and Java 21 JDK build stage: `mvn package`  |
+| `yongchenglow88/valkey:9-debian13`                 | Valkey 9 server                                     |
+| `yongchenglow88/valkey:9-debian13-dev`             | Valkey 9 server as root, with apt                   |
 
 Image names and tags follow the DHI image each is built on
 (`dhi.io/python:3.14-debian13` becomes `python:3.14-debian13`). Each release
@@ -115,7 +117,7 @@ WORKDIR /app
 CMD ["/opt/venv/bin/python", "-m", "service"]
 ```
 
-The runtime images have no shell and no package manager, and run as user 65532. Build everything in the `-dev` stage and copy the result across.
+The Python and Java runtime images have no shell and no package manager, and run as user 65532. Build everything in the `-dev` stage and copy the result across. Server images, such as databases, keep the shell their entrypoint needs: see each image's section.
 
 Maven has only a `-dev` image, as DHI publishes it only as one. Build with it
 and run on the Java runtime:
@@ -217,6 +219,36 @@ vulnerabilities.
 The smoke test checks the shell and the Maven and Java versions, packages a
 small project (its plugins come from Maven Central) and runs the jar, on both
 platforms.
+
+### Valkey 9 (Debian 13)
+
+|                 | dev                                                                          | runtime                                |
+| --------------- | ---------------------------------------------------------------------------- | -------------------------------------- |
+| Upstream        | `dhi.io/valkey:9-debian13-dev`                                               | `dhi.io/valkey:9-debian13`             |
+| SQLite          | upgraded from DHI's package repository, for CVE-2026-159503 and CVE-2026-159504 | not installed                       |
+| setgid bit      | cleared on `unix_chkpwd`, the only file that has it                          | none                                   |
+| Shell           | kept                                                                         | kept: the entrypoint is a shell script |
+| Package manager | kept                                                                         | none (as in DHI)                       |
+| User            | root                                                                         | 65532                                  |
+
+DHI has no Alpine build of Valkey 9. The `redis-server` and `redis-cli` names
+also work.
+
+Protected mode is on, as in Valkey itself, so connections from other
+containers are refused until a password is set:
+
+```sh
+docker run yongchenglow88/valkey:9-debian13 valkey-server --requirepass <password>
+```
+
+For throwaway tests on a private network, `--protected-mode no` also works.
+
+Scanned on 2026-12-29, no vulnerability with a fixed version remains. Docker
+Scout still lists eight CVEs against Valkey 9.2.2 itself (CVE-2026-125939 to
+125941 and 125943 to 125947), as it matches every 9.2 release. The CVE records
+say they affect 9.2 only before 9.2.2, and Valkey's
+[9.2.2 release](https://github.com/valkey-io/valkey/releases/tag/9.2.2) is the
+security release that fixes them.
 
 ## How it stays patched
 
