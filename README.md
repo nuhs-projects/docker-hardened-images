@@ -73,6 +73,8 @@ in CI. If DHI's terms or availability change, this policy is revisited.
 
 | Image                                              | Use                                                 |
 | -------------------------------------------------- | --------------------------------------------------- |
+| `yongchenglow88/golang:1.27-alpine3.23`            | Go 1.27 toolchain as a nonroot user                 |
+| `yongchenglow88/golang:1.27-alpine3.23-dev`        | Go 1.27 build stage: compile, with git and apk      |
 | `yongchenglow88/postgres:18-alpine3.23`            | PostgreSQL 18 server                                |
 | `yongchenglow88/postgres:18-alpine3.23-dev`        | PostgreSQL 18 server as root, with apk              |
 | `yongchenglow88/python:3.14-debian13`              | Runtime: what your application ships on             |
@@ -134,12 +136,49 @@ COPY --from=build /build/target/app.jar /app/app.jar
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
 ```
 
+Go programs need no Go image at run time. Build in the `-dev` stage without cgo
+and copy the program to an empty base:
+
+```dockerfile
+FROM --platform=$BUILDPLATFORM yongchenglow88/golang:1.27-alpine3.23-dev@sha256:<digest> AS build
+ARG TARGETOS TARGETARCH
+WORKDIR /src
+COPY . .
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -o /app ./cmd/app
+
+FROM scratch
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+COPY --from=build /app /app
+USER 65532:65532
+ENTRYPOINT ["/app"]
+```
+
 ## What is hardened
 
 Every image has a `dev` and a `runtime` target, built from one Dockerfile on
 DHI images pinned by digest. [`hardening/harden.py`](hardening/harden.py)
 does the work; it needs only Python, so it also runs in runtime images that
 have no shell.
+
+### Go 1.27 (Alpine 3.23)
+
+|                 | dev                                 | runtime                         |
+| --------------- | ----------------------------------- | ------------------------------- |
+| Upstream        | `dhi.io/golang:1.27-alpine3.23-dev` | `dhi.io/golang:1.27-alpine3.23` |
+| Changes         | none needed                         | none needed                     |
+| Shell, C compiler | kept                              | kept                            |
+| git, apk        | kept                                | none (as in DHI)                |
+| User            | root                                | 65532                           |
+
+The runtime image still holds the whole Go toolchain. Use it to run Go commands
+without root, not to ship a compiled program.
+
+`GOTOOLCHAIN` is `local`, so a build fails when `go.mod` asks for a newer Go than
+the image has.
+
+Scanned on 2026-12-31, neither target has a reported vulnerability. The smoke
+test compiles and runs a static and a cgo program with both, and cross-compiles
+for the other platform.
 
 ### PostgreSQL 18 (Alpine 3.23)
 
