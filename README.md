@@ -73,6 +73,8 @@ in CI. If DHI's terms or availability change, this policy is revisited.
 
 | Image                                              | Use                                                 |
 | -------------------------------------------------- | --------------------------------------------------- |
+| `yongchenglow88/bun:1.4-alpine3.23`                | Bun 1.4 runtime: what your application ships on     |
+| `yongchenglow88/bun:1.4-alpine3.23-dev`            | Bun 1.4 build stage: install, bundle, with apk      |
 | `yongchenglow88/golang:1.27-alpine3.23`            | Go 1.27 toolchain as a nonroot user                 |
 | `yongchenglow88/golang:1.27-alpine3.23-dev`        | Go 1.27 build stage: compile, with git and apk      |
 | `yongchenglow88/postgres:18-alpine3.23`            | PostgreSQL 18 server                                |
@@ -121,7 +123,7 @@ WORKDIR /app
 CMD ["/opt/venv/bin/python", "-m", "service"]
 ```
 
-The Python and Java runtime images have no shell and no package manager, and run as user 65532. Build everything in the `-dev` stage and copy the result across. Server images, such as databases, keep the shell their entrypoint needs: see each image's section.
+The Bun, Python and Java runtime images have no shell and no package manager, and run as user 65532. Build everything in the `-dev` stage and copy the result across. Server images, such as databases, keep the shell their entrypoint needs: see each image's section.
 
 Maven has only a `-dev` image, as DHI publishes it only as one. Build with it
 and run on the Java runtime:
@@ -159,6 +161,22 @@ Every image has a `dev` and a `runtime` target, built from one Dockerfile on
 DHI images pinned by digest. [`hardening/harden.py`](hardening/harden.py)
 does the work; it needs only Python, so it also runs in runtime images that
 have no shell.
+
+### Bun 1.4 (Alpine 3.23)
+
+|                 | dev                             | runtime                     |
+| --------------- | ------------------------------- | --------------------------- |
+| Upstream        | `dhi.io/bun:1.4-alpine3.23-dev` | `dhi.io/bun:1.4-alpine3.23` |
+| Changes         | none needed                     | none needed                 |
+| Shell, apk      | kept                            | none (as in DHI)            |
+| User            | root                            | 65532                       |
+
+Alpine uses musl, not glibc, so packages with native code need a musl build.
+Install dependencies in the `-dev` image, not on the host, to get the right one.
+
+Scanned on 2027-01-01, neither target has a reported vulnerability. The smoke
+test installs a package and bundles a server in dev, then serves it from a
+read-only runtime.
 
 ### Go 1.27 (Alpine 3.23)
 
